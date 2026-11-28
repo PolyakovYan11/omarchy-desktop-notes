@@ -3,7 +3,7 @@
 A desktop widget for notes and checklist items, built as an Omarchy shell plugin. It follows the active shell theme and supports English and Russian.
 
 - Add and edit multiline notes and tasks.
-- Check off tasks or remove individual entries.
+- Check off tasks. Click an entry to copy it, double-click to edit, or right-click to remove it. The ⋯ menu offers the same actions.
 - Changes are saved locally and automatically to `~/.local/state/omarchy/desktop-notes.json`.
 - The widget appears in the upper-right corner of the first display, behind application windows.
 - Toggle it with `omarchy-shell desktopNotes toggle`. Open a quick-entry window above applications with `omarchy-shell desktopNotes quick`. The default desktop hint shows Super + Alt + N and Super + Ctrl + Alt + N.

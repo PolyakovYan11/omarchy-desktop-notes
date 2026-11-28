@@ -19,6 +19,25 @@ Scope {
   property string dataPath: Quickshell.env("HOME") + "/.local/state/omarchy/desktop-notes.json"
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   ListModel { id: entries }
+  component ActionItem: MenuItem {
+    id: action
+    font.family: Commons.Style.font.family
+    font.pixelSize: Commons.Style.font.body
+    implicitHeight: Commons.Style.spacing.popupRowHeight
+    contentItem: Text {
+      text: action.text
+      textFormat: Text.PlainText
+      color: Commons.Color.popups.text
+      font: action.font
+      verticalAlignment: Text.AlignVCenter
+      leftPadding: Commons.Style.spacing.controlPaddingX
+      rightPadding: Commons.Style.spacing.controlPaddingX
+    }
+    background: Rectangle {
+      color: action.highlighted ? Commons.Style.hoverFillFor(Commons.Color.foreground, Commons.Color.accent) : "transparent"
+      radius: Commons.Style.cornerRadius
+    }
+  }
 
   function load(raw) {
     try {
@@ -45,6 +64,15 @@ Scope {
   function add(kind) {
     if (!ready) return
     entries.append({kind: kind, text: "", done: false, editing: true})
+    save()
+  }
+  function copyText(value) {
+    Quickshell.execDetached(["wl-copy", "--", value])
+  }
+  function removeEntry(index) {
+    if (!ready || failed || index < 0 || index >= entries.count) return
+    saveTimer.stop()
+    entries.remove(index)
     save()
   }
   function quickSubmit(kind) {
@@ -76,7 +104,7 @@ Scope {
       anchors.centerIn: parent
       width: Math.min(480, quickWindow.width - 32)
       height: Math.min(300, quickWindow.height - 32)
-      radius: 16
+      radius: Commons.Style.cornerRadius
       color: Commons.Color.popups.background
       border.color: Commons.Color.popups.border
       border.width: 1
@@ -88,7 +116,8 @@ Scope {
           text: strings.t("quickTitle")
           textFormat: Text.PlainText
           color: Commons.Color.popups.text
-          font.pixelSize: 19
+          font.family: Commons.Style.font.family
+          font.pixelSize: Commons.Style.font.title
           font.bold: true
         }
         Text {
@@ -110,6 +139,9 @@ Scope {
             wrapMode: TextEdit.Wrap
             selectByMouse: true
             color: Commons.Color.popups.text
+            font.family: Commons.Style.font.family
+            font.pixelSize: Commons.Style.font.body
+            selectionColor: Commons.Style.selectionFillFor(Commons.Color.foreground, Commons.Color.accent)
             placeholderText: strings.t("placeholderNote")
             readOnly: !root.ready || root.failed
             onTextChanged: if (text !== root.quickDraft) root.quickDraft = text.slice(0, 20000)
@@ -123,10 +155,10 @@ Scope {
         }
         RowLayout {
           Layout.fillWidth: true
-          Button { text: strings.t("cancel"); onClicked: root.quickOpen = false }
+          Ui.Button { text: strings.t("cancel"); onClicked: root.quickOpen = false }
           Item { Layout.fillWidth: true }
-          Button { text: strings.t("addTask"); enabled: root.ready && !root.failed && root.quickDraft.trim().length > 0 && entries.count < 1000; onClicked: root.quickSubmit("task") }
-          Button { text: strings.t("addNote"); enabled: root.ready && !root.failed && root.quickDraft.trim().length > 0 && entries.count < 1000; onClicked: root.quickSubmit("note") }
+          Ui.Button { text: strings.t("addTask"); enabled: root.ready && !root.failed && root.quickDraft.trim().length > 0 && entries.count < 1000; onClicked: root.quickSubmit("task") }
+          Ui.Button { text: strings.t("addNote"); enabled: root.ready && !root.failed && root.quickDraft.trim().length > 0 && entries.count < 1000; onClicked: root.quickSubmit("note") }
         }
       }
     }
@@ -150,7 +182,7 @@ Scope {
       WlrLayershell.namespace: "desktop-notes-shortcut"
       Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: Commons.Style.cornerRadius
         color: Commons.Color.popups.background
         border.color: Commons.Color.popups.border
         Text {
@@ -159,7 +191,8 @@ Scope {
           text: strings.t("shortcut")
           textFormat: Text.PlainText
           color: Commons.Color.popups.text
-          font.pixelSize: 12
+          font.family: Commons.Style.font.family
+          font.pixelSize: Commons.Style.font.bodySmall
         }
         MouseArea { anchors.fill: parent; onClicked: { root.save(); root.shown = !root.shown } }
       }
@@ -194,25 +227,26 @@ Scope {
       WlrLayershell.namespace: "local-desktop-notes"
       Rectangle {
         anchors.fill: parent
-        radius: 16
+        radius: Commons.Style.cornerRadius
         color: Commons.Color.popups.background
         border.color: Commons.Color.popups.border
         border.width: 1
         ColumnLayout {
           anchors.fill: parent
-          anchors.margins: 16
-          spacing: 10
+          anchors.margins: Commons.Style.spacing.panelPadding
+          spacing: Commons.Style.spacing.panelGap
           Text {
             text: strings.t("title")
             textFormat: Text.PlainText
-            font.pixelSize: 19
+            font.family: Commons.Style.font.family
+            font.pixelSize: Commons.Style.font.title
             font.bold: true
             color: Commons.Color.popups.text
           }
           RowLayout {
             spacing: 8
-            Button { text: strings.t("note"); enabled: root.ready && !root.failed; onClicked: list.addEntry("note") }
-            Button { text: strings.t("task"); enabled: root.ready && !root.failed; onClicked: list.addEntry("task") }
+            Ui.Button { text: strings.t("note"); enabled: root.ready && !root.failed; onClicked: list.addEntry("note") }
+            Ui.Button { text: strings.t("task"); enabled: root.ready && !root.failed; onClicked: list.addEntry("task") }
             Item { Layout.fillWidth: true }
           }
           Text {
@@ -256,13 +290,21 @@ Scope {
                 required property bool done
                 required property bool editing
                 function edit() {
+                  copyTimer.stop()
                   entries.setProperty(row.index, "editing", true)
                   Qt.callLater(function() { editor.forceActiveFocus() })
                 }
                 width: list.width
                 height: Math.max(48, (row.editing ? editor.implicitHeight : displayText.implicitHeight) + 12)
-                radius: 9
-                color: Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.07)
+                radius: Commons.Style.cornerRadius
+                color: noteMouse.containsMouse && !row.editing
+                  ? Commons.Style.hoverFillFor(Commons.Color.foreground, Commons.Color.accent)
+                  : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.07)
+                Timer {
+                  id: copyTimer
+                  interval: Qt.application.styleHints.mouseDoubleClickInterval + 25
+                  onTriggered: root.copyText(row.text)
+                }
                 RowLayout {
                   anchors.fill: parent
                   anchors.leftMargin: 6
@@ -278,12 +320,33 @@ Scope {
                     visible: !row.editing
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
+                    Layout.fillHeight: true
+                    verticalAlignment: Text.AlignVCenter
                     text: row.text
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: Commons.Color.popups.text
                     opacity: row.done ? 0.55 : 1
+                    font.family: Commons.Style.font.family
+                    font.pixelSize: Commons.Style.font.body
                     font.strikeout: row.done
+                    MouseArea {
+                      id: noteMouse
+                      anchors.fill: parent
+                      acceptedButtons: Qt.LeftButton | Qt.RightButton
+                      enabled: !row.editing && root.ready && !root.failed
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                          copyTimer.stop()
+                          root.removeEntry(row.index)
+                        } else copyTimer.restart()
+                      }
+                      onDoubleClicked: mouse => {
+                        if (mouse.button === Qt.LeftButton) { copyTimer.stop(); row.edit() }
+                      }
+                    }
                   }
                   TextArea {
                     id: editor
@@ -296,6 +359,9 @@ Scope {
                     selectByMouse: true
                     color: Commons.Color.popups.text
                     opacity: row.done ? 0.55 : 1
+                    font.family: Commons.Style.font.family
+                    font.pixelSize: Commons.Style.font.body
+                    selectionColor: Commons.Style.selectionFillFor(Commons.Color.foreground, Commons.Color.accent)
                     font.strikeout: row.done
                     placeholderText: row.kind === "task" ? strings.t("placeholderTask") : strings.t("placeholderNote")
                     readOnly: !root.ready || root.failed
@@ -306,13 +372,12 @@ Scope {
                       }
                     }
                   }
-                  Button {
+                  Ui.Button {
                     text: "✓"
                     visible: row.editing
                     enabled: root.ready && !root.failed
                     Accessible.name: strings.t("confirm")
-                    ToolTip.text: strings.t("confirm")
-                    ToolTip.visible: hovered
+                    tooltipText: strings.t("confirm")
                     onClicked: {
                       saveTimer.stop()
                       entries.setProperty(row.index, "text", editor.text.slice(0, 20000))
@@ -321,7 +386,7 @@ Scope {
                       entries.setProperty(row.index, "editing", false)
                     }
                   }
-                  Button {
+                  Ui.Button {
                     id: actionsButton
                     text: "⋯"
                     visible: !row.editing
@@ -330,13 +395,24 @@ Scope {
                     onClicked: actionsMenu.open()
                     Menu {
                       id: actionsMenu
-                      MenuItem {
+                      font.family: Commons.Style.font.family
+                      font.pixelSize: Commons.Style.font.body
+                      background: Rectangle {
+                        color: Commons.Color.popups.background
+                        border.color: Commons.Color.popups.border
+                        radius: Commons.Style.cornerRadius
+                      }
+                      ActionItem {
+                        text: strings.t("copy")
+                        onTriggered: root.copyText(row.text)
+                      }
+                      ActionItem {
                         text: strings.t("edit")
                         onTriggered: row.edit()
                       }
-                      MenuItem {
+                      ActionItem {
                         text: strings.t("remove")
-                        onTriggered: { saveTimer.stop(); entries.remove(row.index); root.save() }
+                        onTriggered: root.removeEntry(row.index)
                       }
                     }
                   }

@@ -14,5 +14,6 @@
   "quickTitle": "Quick note",
   "cancel": "Close",
   "addTask": "Add task",
-  "addNote": "Add note"
+  "addNote": "Add note",
+  "copy": "Copy"
 }

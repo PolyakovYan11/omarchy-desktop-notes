@@ -6,11 +6,14 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons as Commons
+import qs.Ui as Ui
 
 Scope {
   id: root
   property var shell: null
   property bool shown: true
+  property bool quickOpen: false
+  property string quickDraft: ""
   property bool ready: false
   property bool failed: false
   property string dataPath: Quickshell.env("HOME") + "/.local/state/omarchy/desktop-notes.json"
@@ -44,10 +47,89 @@ Scope {
     entries.append({kind: kind, text: "", done: false, editing: true})
     save()
   }
+  function quickSubmit(kind) {
+    if (!ready || failed || !quickDraft.trim() || entries.count >= 1000) return
+    entries.append({kind: kind, text: quickDraft.slice(0, 20000), done: false, editing: false})
+    saveTimer.stop()
+    save()
+    quickDraft = ""
+    quickOpen = false
+  }
   Commons.ShellIpc {
     target: "desktopNotes"
     function toggle(): void { root.save(); root.shown = !root.shown }
     function status(): string { return root.shown ? "shown" : "hidden" }
+    function quick(): void { root.quickOpen = !root.quickOpen }
+    function quickStatus(): string { return root.quickOpen ? "open" : "closed" }
+  }
+  Ui.OverlayWindow {
+    id: quickWindow
+    shown: root.quickOpen
+    WlrLayershell.namespace: "desktop-notes-quick-add"
+    onContentRevealedChanged: if (contentRevealed) Qt.callLater(function() { quickEditor.forceActiveFocus() })
+    Rectangle {
+      anchors.fill: parent
+      color: Commons.Color.menu.scrim
+      MouseArea { anchors.fill: parent; onClicked: root.quickOpen = false }
+    }
+    Rectangle {
+      anchors.centerIn: parent
+      width: Math.min(480, quickWindow.width - 32)
+      height: Math.min(300, quickWindow.height - 32)
+      radius: 16
+      color: Commons.Color.popups.background
+      border.color: Commons.Color.popups.border
+      border.width: 1
+      ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 18
+        spacing: 10
+        Text {
+          text: strings.t("quickTitle")
+          textFormat: Text.PlainText
+          color: Commons.Color.popups.text
+          font.pixelSize: 19
+          font.bold: true
+        }
+        Text {
+          visible: root.failed
+          text: strings.t("error")
+          textFormat: Text.PlainText
+          color: Commons.Color.urgent
+          wrapMode: Text.Wrap
+          Layout.fillWidth: true
+        }
+        ScrollView {
+          Layout.fillWidth: true
+          Layout.fillHeight: true
+          clip: true
+          TextArea {
+            id: quickEditor
+            text: root.quickDraft
+            textFormat: TextEdit.PlainText
+            wrapMode: TextEdit.Wrap
+            selectByMouse: true
+            color: Commons.Color.popups.text
+            placeholderText: strings.t("placeholderNote")
+            readOnly: !root.ready || root.failed
+            onTextChanged: if (text !== root.quickDraft) root.quickDraft = text.slice(0, 20000)
+            Keys.onPressed: event => {
+              if (event.key === Qt.Key_Escape) { root.quickOpen = false; event.accepted = true }
+              else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+                root.quickSubmit("note"); event.accepted = true
+              }
+            }
+          }
+        }
+        RowLayout {
+          Layout.fillWidth: true
+          Button { text: strings.t("cancel"); onClicked: root.quickOpen = false }
+          Item { Layout.fillWidth: true }
+          Button { text: strings.t("addTask"); enabled: root.ready && !root.failed && root.quickDraft.trim().length > 0 && entries.count < 1000; onClicked: root.quickSubmit("task") }
+          Button { text: strings.t("addNote"); enabled: root.ready && !root.failed && root.quickDraft.trim().length > 0 && entries.count < 1000; onClicked: root.quickSubmit("note") }
+        }
+      }
+    }
   }
   Variants {
     model: Quickshell.screens.length ? [Quickshell.screens[0]] : []

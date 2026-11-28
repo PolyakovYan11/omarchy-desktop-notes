@@ -6,12 +6,14 @@ A desktop widget for notes and checklist items, built as an Omarchy shell plugin
 - Check off tasks or remove individual entries.
 - Changes are saved locally and automatically to `~/.local/state/omarchy/desktop-notes.json`.
 - The widget appears in the upper-right corner of the first display, behind application windows.
-- Toggle it with `omarchy-shell desktopNotes toggle`; a desktop hint shows the configured shortcut. The default hint assumes Super + Alt + N.
+- Toggle it with `omarchy-shell desktopNotes toggle`. Open a quick-entry window above applications with `omarchy-shell desktopNotes quick`. The default desktop hint shows Super + Alt + N and Super + Shift + Alt + N.
+- In quick entry, choose a note or task. Ctrl + Enter saves a note; Escape closes the window and keeps the draft for the current shell session.
 
 Add this line to `~/.config/hypr/bindings.lua` to set the shortcut, if it is free:
 
 ```lua
 o.bind("SUPER + ALT + N", "Desktop notes", "omarchy-shell desktopNotes toggle")
+o.bind("SUPER + SHIFT + ALT + N", "Quick note", "omarchy-shell desktopNotes quick")
 ```
 
 ## Installation

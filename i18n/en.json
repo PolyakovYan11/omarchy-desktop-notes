@@ -7,7 +7,7 @@
   "empty": "Add a note or task",
   "remove": "Remove",
   "error": "Could not load notes. Changes are disabled to protect your data.",
-  "shortcut": "Notes: Super + Alt + N · New: Super + Shift + Alt + N",
+  "shortcut": "Notes: Super + Alt + N · New: Super + Ctrl + Alt + N",
   "confirm": "Save and finish editing",
   "actions": "More actions",
   "edit": "Edit",

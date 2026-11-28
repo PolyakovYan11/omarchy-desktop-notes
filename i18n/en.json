@@ -15,5 +15,13 @@
   "cancel": "Close",
   "addTask": "Add task",
   "addNote": "Add note",
-  "copy": "Copy"
+  "copy": "Copy",
+  "copied": "Copied",
+  "copyFailed": "Could not copy",
+  "deleted": "Deleted",
+  "saved": "Saved",
+  "added": "Added",
+  "completed": "Task completed",
+  "reopened": "Task reopened",
+  "saveFailed": "Could not save"
 }

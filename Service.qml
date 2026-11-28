@@ -16,6 +16,8 @@ Scope {
   property string quickDraft: ""
   property bool ready: false
   property bool failed: false
+  property string feedbackKey: ""
+  property string pendingFeedbackKey: ""
   property string dataPath: Quickshell.env("HOME") + "/.local/state/omarchy/desktop-notes.json"
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   ListModel { id: entries }
@@ -52,8 +54,14 @@ Scope {
       ready = true
     } catch (error) { failed = true; console.warn("Desktop Notes: invalid data", error) }
   }
-  function save() {
+  function showFeedback(key) {
+    feedbackKey = key
+    feedbackTimer.restart()
+  }
+  Timer { id: feedbackTimer; interval: 2800; onTriggered: root.feedbackKey = "" }
+  function save(feedback) {
     if (!ready) return
+    if (feedback) pendingFeedbackKey = feedback
     let data = []
     for (let i = 0; i < entries.count; ++i) {
       const item = entries.get(i)
@@ -66,20 +74,33 @@ Scope {
     entries.append({kind: kind, text: "", done: false, editing: true})
     save()
   }
+  Component {
+    id: copyWorker
+    Process {
+      id: worker
+      required property string value
+      command: ["wl-copy", "--", value]
+      running: true
+      onExited: function(exitCode) {
+        root.showFeedback(exitCode === 0 ? "copied" : "copyFailed")
+        Qt.callLater(function() { worker.destroy() })
+      }
+    }
+  }
   function copyText(value) {
-    Quickshell.execDetached(["wl-copy", "--", value])
+    copyWorker.createObject(root, {value: value})
   }
   function removeEntry(index) {
     if (!ready || failed || index < 0 || index >= entries.count) return
     saveTimer.stop()
     entries.remove(index)
-    save()
+    save("deleted")
   }
   function quickSubmit(kind) {
     if (!ready || failed || !quickDraft.trim() || entries.count >= 1000) return
     entries.append({kind: kind, text: quickDraft.slice(0, 20000), done: false, editing: false})
     saveTimer.stop()
-    save()
+    save("added")
     quickDraft = ""
     quickOpen = false
   }
@@ -205,7 +226,16 @@ Scope {
     atomicWrites: true
     onLoaded: root.load(text())
     onLoadFailed: { root.failed = true; console.warn("Desktop Notes: cannot read data file") }
-    onSaveFailed: error => { root.failed = true; console.warn("Desktop Notes: cannot save data", error) }
+    onSaved: {
+      if (root.pendingFeedbackKey) root.showFeedback(root.pendingFeedbackKey)
+      root.pendingFeedbackKey = ""
+    }
+    onSaveFailed: error => {
+      root.pendingFeedbackKey = ""
+      root.failed = true
+      root.showFeedback("saveFailed")
+      console.warn("Desktop Notes: cannot save data", error)
+    }
   }
   Variants {
     model: Quickshell.screens.length ? [Quickshell.screens[0]] : []
@@ -313,7 +343,7 @@ Scope {
                     visible: row.kind === "task"
                     enabled: root.ready && !root.failed
                     checked: row.done
-                    onToggled: { entries.setProperty(row.index, "done", checked); root.save() }
+                    onToggled: { entries.setProperty(row.index, "done", checked); root.save(checked ? "completed" : "reopened") }
                   }
                   Text {
                     id: displayText
@@ -381,7 +411,7 @@ Scope {
                     onClicked: {
                       saveTimer.stop()
                       entries.setProperty(row.index, "text", editor.text.slice(0, 20000))
-                      root.save()
+                      root.save("saved")
                       editor.focus = false
                       entries.setProperty(row.index, "editing", false)
                     }
@@ -419,6 +449,19 @@ Scope {
                 }
               }
             }
+          }
+          Text {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.max(Commons.Style.spacing.controlHeight, implicitHeight)
+            verticalAlignment: Text.AlignVCenter
+            text: root.feedbackKey ? strings.t(root.feedbackKey) : ""
+            textFormat: Text.PlainText
+            color: root.feedbackKey === "copyFailed" || root.feedbackKey === "saveFailed" ? Commons.Color.urgent : Commons.Color.accent
+            font.family: Commons.Style.font.family
+            font.pixelSize: Commons.Style.font.bodySmall
+            elide: Text.ElideRight
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
           }
         }
       }
